@@ -26,7 +26,7 @@ Trong **Assignment 2**, dự án được phát triển xuyên suốt từ **Kha
 
 ### Cấu trúc thư mục dự án
 ```text
-Assignment 2/
+Assignment-2/
 ├── apps/
 │   ├── web/                    # Frontend Next.js mobile-first/PWA (Port 3000)
 │   └── api/                    # Backend NestJS REST API + Prisma ORM (Port 3001)
@@ -200,6 +200,8 @@ npm run dev
 | :--- | :--- | :--- | :--- |
 | `GET` | `/health` | Public | Kiểm tra trạng thái hoạt động của API và kết nối Database |
 | `GET` | `/products` | Public | Lấy danh sách toàn bộ đồ uống trong menu |
+| `GET` | `/products/categories` | Public | Lấy danh sách danh mục đồ uống |
+| `GET` | `/products/options` | Public | Lấy tùy chọn kích cỡ (`S`/`M`/`L`), topping và mã khuyến mãi |
 | `GET` | `/products/:id` | Public | Xem chi tiết một sản phẩm và số lượng tồn kho |
 | `POST` | `/auth/register` | Public | Đăng ký tài khoản mới (băm mật khẩu với `bcrypt`) |
 | `POST` | `/auth/login` | Public | Đăng nhập và nhận chuỗi `accessToken` (JWT) |
@@ -227,7 +229,7 @@ npm run dev
 cd apps/api
 npm run lint
 npm test
-npx jest src/task10.spec.ts
+npm run test:task10
 ```
 
 ### 6.2. Hướng dẫn Đóng gói & Build Ứng dụng (Production Build)
@@ -239,9 +241,9 @@ cd apps/api
 npx prisma generate
 npm run build
 
-# 2. Build Frontend Web/PWA (Next.js -> thư mục .next/)
+# 2. Build Frontend Web/PWA (Next.js -> thư mục .next/, tắt chế độ Mock cho Production)
 cd ../web
-npm run build
+NEXT_PUBLIC_API_URL=http://localhost:3001 NEXT_PUBLIC_USE_MOCK=false npm run build
 
 # 3. Đóng gói Docker Images cho toàn bộ hệ thống tại thư mục Assignment-2
 cd ../..
@@ -270,12 +272,12 @@ Hệ thống được triển khai trên nền tảng Cloud hỗ trợ giao th�
 
 #### Cách 1: Triển khai Tự động qua GitHub Actions CD Pipeline (`.github/workflows/cd.yml`)
 Khi có sự kiện gộp Pull Request vào nhánh `main` hoặc đẩy thẻ phiên bản `v*.*.*` (`git push origin v2.0.0`), pipeline CD tự động thực thi tuần tự **7 chặng**:
-1. **Quality Gate (`Lint & Test`)**: Cài đặt dependencies, khởi chạy PostgreSQL service container, kiểm tra `npm run lint`, chạy toàn bộ bộ test (`npm test`) và kiểm tra biên dịch.
+1. **Quality Gate (`Test & Build`)**: Cài đặt dependencies, khởi chạy dịch vụ `postgres:15-alpine`, đẩy Prisma schema (`npx prisma db push --accept-data-loss`), chạy toàn bộ bộ test (`npx jest --config jest.config.ts --runInBand`) và kiểm tra biên dịch Backend/Frontend (`NEXT_PUBLIC_USE_MOCK=false`).
 2. **Build Application**: Đóng gói tạo phẩm biên dịch cho `apps/api` và `apps/web`.
-3. **Docker Image & Tagging**: Đóng gói Multi-stage Docker Image cho Backend và Frontend, gắn tag theo **Commit SHA** (`sha-<commit>`) và **Semantic Version** (`v1.0.0`, `v2.0.0`, `latest`).
+3. **Docker Image & Tagging**: Đóng gói Multi-stage Docker Image cho Backend và Frontend, gắn tag theo **Commit SHA** (`sha-<commit>`), nhánh, **Semantic Version** và `latest`.
 4. **Push Container Registry**: Đẩy Docker Images lên **GitHub Container Registry (`ghcr.io`)**.
-5. **Deploy & Safe Migration**: Thực thi migration an toàn bằng `npx prisma migrate deploy` (không làm mất dữ liệu hiện có) và kích hoạt Deploy Hook lên hạ tầng Production.
-6. **Post-Deploy Smoke Test (`GET /health`)**: Tự động gọi `curl --fail https://brewlite-api-c29j.onrender.com/health` kiểm tra mã phản hồi `HTTP 200 OK`, trạng thái `"status": "ok"` và kết nối `"database": { "status": "connected" }`.
+5. **Deploy & Safe Migration**: Thực thi migration an toàn bằng `npx --yes prisma@5.22.0 migrate deploy` (khi cấu hình `PROD_DATABASE_URL`) và kích hoạt Deploy Hook lên hạ tầng Production (Render/Vercel).
+6. **Post-Deploy Smoke Test (`GET /health`)**: Tự động thăm dò endpoint `/health` tối đa **15 lần** (mỗi lần cách nhau 10 giây) đến khi nhận mã phản hồi `HTTP 200 OK`.
 7. **Auto Failure Detection & Rollback Alert**: Nếu bất kỳ bước nào hoặc Smoke Test thất bại, pipeline lập tức dừng lại và xuất hướng dẫn Rollback khẩn cấp.
 
 #### Cách 2: Triển khai Thủ công lên Nền tảng Cloud (Render & Vercel)
@@ -297,8 +299,8 @@ Khi bản triển khai mới gặp sự cố (Smoke Test tại `/health` trả v
 * **Trên Vercel Dashboard**: Truy cập mục **Deployments** $\rightarrow$ Chọn bản build ổn định trước đó $\rightarrow$ Nhấn **"Promote to Production"**.
 * **Hoặc kéo trực tiếp Image theo Commit SHA ổn định từ GHCR**:
   ```bash
-  docker pull ghcr.io/baominhntb316-luna/brewlite-api:<previous-stable-sha>
-  docker pull ghcr.io/baominhntb316-luna/brewlite-web:<previous-stable-sha>
+  docker pull ghcr.io/baominhntb316-luna/brewlite/backend:<previous-stable-sha>
+  docker pull ghcr.io/baominhntb316-luna/brewlite/frontend:<previous-stable-sha>
   ```
 
 #### Bước 2: Hoàn tác Mã nguồn trên Git & Kích hoạt lại Pipeline
@@ -327,10 +329,10 @@ git push origin --tags
 ### 8.1. Release Notes `v1.0.0` – Sprint 1 Release
 * **Mục tiêu phát hành**: Thiết lập nền tảng kỹ thuật monorepo, hoàn thiện toàn bộ tài liệu yêu cầu – mô hình hóa – kiến trúc (Task 1–3), cấu hình pipeline CI và phát hành MVP đầu tiên cho luồng Xem Menu.
 * **Nội dung bàn giao**:
-  * **Tài liệu Yêu cầu & Mô hình hóa**: Bối cảnh & phạm vi (`docs/requirements/context-and-scope.md`), đặc tả SRS (`docs/requirements/srs.md` với `FR-01`..`FR-23`, `NFR-01`..`NFR-12`), đặc tả Use-case trọng tâm Đặt & Thanh toán đơn hàng (`docs/requirements/use-case-checkout.md`) và bộ sơ đồ UML `.puml`/`.svg` (Use-case, Activity, Sequence, Class Diagram).
-  * **Thiết kế Kiến trúc & ADR**: Tài liệu kiến trúc tổng thể (`docs/architecture/architecture-overview.md`), sơ đồ triển khai Production (`deployment-production.puml`/`.svg`) và 5 bản ghi quyết định kiến trúc (`ADR-001`..`ADR-005`).
-  * **MVP Xem Menu & Nền tảng Monorepo**: Cấu trúc `apps/web`, `apps/api`, `docs`, `tests`; Prisma Schema, migration khởi tạo PostgreSQL và script `seed.ts`; API `GET /products`, `GET /products/:id`, `GET /products/categories`; màn hình Menu mobile-first trên Next.js xử lý đầy đủ trạng thái `loading`, `empty`, `error`.
-  * **Continuous Integration**: Pipeline `.github/workflows/ci.yml` tự động kiểm tra `Install -> Lint -> Unit Test -> Build` khi mở Pull Request.
+  * **Tài liệu Yêu cầu & Mô hình hóa**: Bối cảnh & phạm vi (`docs/requirements/context-and-scope.md`), đặc tả SRS (`docs/requirements/srs.md` với `FR-01`..`FR-23`, `NFR-01`..`NFR-12`), đặc tả Use-case trọng tâm Đặt & Thanh toán đơn hàng (`docs/requirements/uc-checkout.md`) và bộ sơ đồ UML `.puml`/`.svg` (Use-case, Activity, Sequence, Class Diagram).
+  * **Thiết kế Kiến trúc & ADR**: Tài liệu kiến trúc tổng thể (`docs/architecture/overview_task3.md`), sơ đồ triển khai Production (`deployment-production.puml`/`.svg`) và 3 bản ghi quyết định kiến trúc (`001-monorepo_task3.md`, `002-database-prisma_task3.md`, `003-concurrency-idempotency_task3.md` tại `docs/architecture/`).
+  * **MVP Xem Menu & Nền tảng Monorepo**: Cấu trúc `apps/web`, `apps/api`, `docs`, `tests`; Prisma Schema, migration khởi tạo PostgreSQL và script `seed.ts`; API `GET /products`, `GET /products/:id`, `GET /products/categories`, `GET /products/options`; màn hình Menu mobile-first trên Next.js xử lý đầy đủ trạng thái `loading`, `empty`, `error`.
+  * **Continuous Integration**: Pipeline `.github/workflows/ci.yml` tự động tạo PR từ nhánh đẩy code, chạy Web Quality Gate (`apps/web`), API Quality Gate với dịch vụ `postgres:15-alpine` (`npx jest --config jest.config.ts --runInBand` & `build`), và tự động gộp PR vào `main` khi đạt 100%.
 
 ### 8.2. Release Notes `v2.0.0` – Sprint 2 Production Release
 * **Mục tiêu phát hành**: Hoàn thiện luồng nghiệp vụ End-to-End từ chọn món đến thanh toán và theo dõi đơn hàng, tích hợp bộ kiểm thử tự động toàn diện, thiết lập pipeline CD 7 bước và triển khai Production qua HTTPS.

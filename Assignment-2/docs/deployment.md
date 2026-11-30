@@ -52,11 +52,11 @@ cd apps/api
 npm run lint
 npm test
 
-# 2. Build ứng dụng Backend (NestJS) và Frontend (Next.js)
+# 2. Build ứng dụng Backend (NestJS) và Frontend (Next.js ở chế độ Production kết nối API thật)
 npm run build
 cd ../web
 npm run lint
-npm run build
+NEXT_PUBLIC_API_URL=http://localhost:3001 NEXT_PUBLIC_USE_MOCK=false npm run build
 
 # 3. Đóng gói lại toàn bộ Docker Images (Production Mode)
 cd ../..
@@ -72,10 +72,10 @@ Hệ thống hỗ trợ 2 hình thức triển khai:
 ### Cách 1: Tự động hóa qua GitHub Actions CI/CD (Khuyên dùng)
 Mỗi khi thành viên nhóm gộp code (Merge Pull Request) vào nhánh `main` hoặc tạo Git Release Tag:
 1. GitHub Actions kích hoạt pipeline trong `.github/workflows/cd.yml`.
-2. Tự động chạy bộ **Quality Gate**: Kiểm tra lỗi Lint, chạy toàn bộ Unit Test và E2E Test.
-3. Đóng gói Docker Image và gắn thẻ tag commit SHA lên GitHub Packages (`ghcr.io`).
-4. Kích hoạt Webhook tự động cập nhật container trên Render/Railway.
-5. Chạy Smoke Test kiểm tra endpoint `/health`. Nếu thành công, pipeline báo xanh (✅).
+2. Tự động chạy bộ **Quality Gate**: Khởi chạy dịch vụ `postgres:15-alpine`, đồng bộ Prisma Schema, chạy toàn bộ bộ kiểm thử (`npx jest --config jest.config.ts --runInBand`) và kiểm tra biên dịch Backend/Frontend (`NEXT_PUBLIC_USE_MOCK=false`).
+3. Đóng gói Docker Image cho `ghcr.io/baominhntb316-luna/brewlite/backend` & `ghcr.io/baominhntb316-luna/brewlite/frontend` với các tag `sha-<commit>`, nhánh, SemVer và `latest`.
+4. Chạy Safe Migration (`npx --yes prisma@5.22.0 migrate deploy`) nếu có `PROD_DATABASE_URL` và kích hoạt Webhook tự động cập nhật container trên Render/Vercel.
+5. Chạy Smoke Test thăm dò endpoint `/health` (tối đa **15 lần thử**, mỗi lần cách nhau 10 giây) đến khi đạt `HTTP 200 OK`. Nếu thành công, pipeline báo xanh (✅).
 
 ### Cách 2: Triển khai thủ công từng phần lên Cloud miễn phí (PaaS)
 * **Backend & Database**:
@@ -160,16 +160,16 @@ git push origin v2.0.0
   * **Tài liệu Yêu cầu & Mô hình hóa**:
     * Hoàn thiện bối cảnh, phạm vi và danh sách stakeholder (`docs/requirements/context-and-scope.md`).
     * Đặc tả yêu cầu phần mềm SRS rút gọn (`docs/requirements/srs.md`) gồm 23 yêu cầu chức năng (`FR-01`..`FR-23`) và 12 yêu cầu phi chức năng (`NFR-01`..`NFR-12`) theo mức ưu tiên MoSCoW kèm tiêu chí chấp nhận.
-    * Đặc tả chi tiết Use-case trọng tâm *Đặt và thanh toán đơn hàng* (`docs/requirements/use-case-checkout.md`) cùng bộ sơ đồ UML kết xuất chuẩn `.puml` & `.svg` (Use-case, Activity, Sequence, Class Diagram tại `docs/diagrams/`).
+    * Đặc tả chi tiết Use-case trọng tâm *Đặt và thanh toán đơn hàng* (`docs/requirements/uc-checkout.md`) cùng bộ sơ đồ UML kết xuất chuẩn `.puml` & `.svg` (Use-case, Activity, Sequence, Class Diagram tại `docs/diagrams/`).
   * **Thiết kế Kiến trúc & ADR**:
-    * Xây dựng tài liệu kiến trúc tổng thể (`docs/architecture/architecture-overview.md`), sơ đồ triển khai (`deployment-production.puml`/`.svg`) và 5 quyết định kiến trúc (`ADR-001` đến `ADR-005` tại `docs/architecture/adr/`).
+    * Xây dựng tài liệu kiến trúc tổng thể (`docs/architecture/overview_task3.md`), sơ đồ triển khai (`deployment-production.puml`/`.svg`) và 3 quyết định kiến trúc (`001-monorepo_task3.md`, `002-database-prisma_task3.md`, `003-concurrency-idempotency_task3.md` tại `docs/architecture/`).
   * **Nền tảng Kỹ thuật & MVP Xem Thực đơn**:
     * Khởi tạo cấu trúc monorepo (`apps/web`, `apps/api`, `docs`, `tests`), tệp cấu hình mẫu `.env.example`, `.gitignore` và quy ước làm việc nhóm trong `README.md`.
     * Thiết kế Prisma Schema, migration khởi tạo CSDL PostgreSQL và kịch bản `prisma/seed.ts` nạp dữ liệu đồ uống mẫu có kiểm tra chống trùng lặp (idempotent seed).
-    * Hiện thực REST API đọc danh sách sản phẩm (`GET /products`), chi tiết sản phẩm (`GET /products/:id`) và danh mục (`GET /products/categories`).
+    * Hiện thực REST API đọc danh sách sản phẩm (`GET /products`), chi tiết sản phẩm (`GET /products/:id`), danh mục (`GET /products/categories`) và tùy chọn kích cỡ/topping/mã giảm giá (`GET /products/options`).
     * Xây dựng giao diện Menu mobile-first trên Next.js (`apps/web`), hỗ trợ tìm kiếm theo từ khóa, lọc theo danh mục và xử lý đầy đủ 3 trạng thái giao diện (`loading`, `empty`, `error`).
   * **Tích hợp Liên tục – Continuous Integration**:
-    * Thiết lập workflow `.github/workflows/ci.yml` tự động chạy 4 bước kiểm soát chất lượng (`Install -> Lint -> Unit Test -> Build`) trên mọi Pull Request vào nhánh `main`.
+    * Thiết lập workflow `.github/workflows/ci.yml` tự động tạo PR từ nhánh đẩy code, chạy Web Quality Gate (`apps/web`) và API Quality Gate trên `postgres:15-alpine` (`npx jest --config jest.config.ts --runInBand` & `build`), và tự động gộp PR vào `main` khi toàn bộ kiểm tra đạt yêu cầu.
 
 ---
 
@@ -178,7 +178,7 @@ git push origin v2.0.0
 * **Mục tiêu phát hành**: Hoàn thiện 100% luồng nghiệp vụ End-to-End từ chọn món đến thanh toán và theo dõi đơn hàng, nâng cấp kiểm thử toàn diện, tự động hóa pipeline CD 7 bước và bàn giao hệ thống Production qua HTTPS.
 * **Các tính năng & nâng cấp mới**:
   * **Hoàn thiện Nghiệp vụ End-to-End**:
-    * **Tùy chọn Đồ uống & Giỏ hàng (`FR-02`, `FR-03`)**: Hỗ trợ chọn kích cỡ (`S`, `M`, `L`), chọn nhiều topping (`trân châu đen`, `kem cheese`, `thạch dừa`, `pudding trứng`), tự động tính phụ phí và quản lý giỏ hàng bền vững với Zustand (lưu `localStorage`, áp mã giảm giá `BREWLITE10`, `GIAM10K`, `SGU2026`).
+    * **Tùy chọn Đồ uống & Giỏ hàng (`FR-02`, `FR-03`)**: Hỗ trợ chọn kích cỡ (`S`, `M`, `L`), chọn nhiều topping (`Trân châu hoàng kim`, `Kem Macchiato phô mai`, `Thêm 1 Shot Espresso`, `Thạch cà phê giòn`), tự động tính phụ phí và quản lý giỏ hàng bền vững với Zustand (lưu `localStorage`, áp mã giảm giá `BREWLITE10`, `GIAM10K`, `SGU2026`).
     * **Xác thực & Phân quyền JWT (`FR-04`, `NFR-04`, `NFR-05`)**: Hiện thực đăng ký (`POST /auth/register` băm mật khẩu một chiều bằng `bcrypt` 10 salt rounds), đăng nhập (`POST /auth/login` cấp JWT token) và bảo vệ các API nhạy cảm bằng `JwtAuthGuard`.
     * **Đặt đơn hàng & Chống âm kho đồng thời (`FR-05`, `NFR-02`, `NFR-09`)**: Hiện thực `POST /orders` sử dụng giao dịch nguyên tử (`prisma.$transaction`) kết hợp **Optimistic Locking** (kiểm tra trường `version` và `stock >= qty`), ngăn chặn tuyệt đối tình trạng bán lố tồn kho (overselling) khi nhiều khách hàng đặt mua cùng lúc.
     * **Thanh toán Không tiền mặt Idempotent & Tích điểm Loyalty (`FR-06`)**: Hiện thực `POST /payments` (Ví điện tử / Thẻ ngân hàng mô phỏng) bắt buộc kiểm tra khóa `Idempotency-Key` để chống trừ tiền trùng lặp khi mạng chập chờn; tự động cộng điểm thưởng `loyaltyPoints` (`10.000đ = 1 điểm`) khi giao dịch thành công.
