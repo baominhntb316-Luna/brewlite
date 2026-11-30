@@ -21,5 +21,5 @@ RUN rm -f *.tsbuildinfo && rm -rf dist && npm run build
 
 EXPOSE 3001
 
-# Đẩy schema vào DB, nạp seed dữ liệu mẫu và chạy server
-CMD npx prisma db push --accept-data-loss && npx ts-node prisma/seed.ts && (node dist/main.js || node dist/src/main.js || npm run start:prod)
+# Áp dụng migration an toàn (fallback db push nếu DB dev trắng), nạp seed và chạy server
+CMD (npx prisma migrate deploy || npx prisma db push --accept-data-loss) && npx ts-node prisma/seed.ts && (node dist/main.js || node dist/src/main.js || npm run start:prod)

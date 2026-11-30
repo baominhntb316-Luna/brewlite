@@ -12,9 +12,9 @@ Hệ thống được triển khai trên nền tảng Cloud đạt chuẩn HTTPS
 
 | Thành phần | Nền tảng Cloud | URL Truy cập (Production) | Giao thức / Port |
 | :--- | :--- | :--- | :--- |
-| **Frontend Web / PWA** | Vercel / Cloudflare Edge | `https://brewlite-web.vercel.app` *(hoặc `https://brewlite.onrender.com`)* | HTTPS (Port 443) |
-| **Backend REST API** | Render Cloud Container | `https://api-brewlite.onrender.com` | HTTPS (Port 443) |
-| **Health Check Endpoint** | Render Cloud Service | `https://api-brewlite.onrender.com/health` | HTTPS (Port 443) |
+| **Frontend Web / PWA** | Vercel / Cloudflare Edge | `https://brewlite-web-zqo8.vercel.app` | HTTPS (Port 443) |
+| **Backend REST API** | Render Cloud Container | `https://brewlite-api-c29j.onrender.com` | HTTPS (Port 443) |
+| **Health Check Endpoint** | Render Cloud Service | `https://brewlite-api-c29j.onrender.com/health` | HTTPS (Port 443) |
 | **Managed Database** | PostgreSQL 16 (Render/Neon) | Kết nối nội bộ qua chuỗi `DATABASE_URL` | PostgreSQL (Port 5432 - Private Network) |
 
 >  **Chính sách Bảo mật Cơ sở Dữ liệu**: CSDL PostgreSQL Production **tuyệt đối không mở cổng công khai ra ngoài Internet**. Chỉ có Docker Container của Backend API mới được cấp quyền truy cập thông qua Private Network Connection String. Mọi mật khẩu và chuỗi kết nối nhạy cảm đều được lưu trong Cloud Environment Secrets, không commit vào kho Git.
@@ -96,7 +96,7 @@ Mỗi khi thành viên nhóm gộp code (Merge Pull Request) vào nhánh `main` 
 
 Sau khi hệ thống được đẩy lên Cloud, script tự động thực hiện Smoke Test bằng lệnh:
 ```bash
-curl -X GET https://api-brewlite.onrender.com/health
+curl -X GET https://brewlite-api-c29j.onrender.com/health
 ```
 Kết quả phản hồi đạt chuẩn:
 ```json
