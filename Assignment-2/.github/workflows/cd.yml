@@ -133,13 +133,18 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Safe Database Migration
         working-directory: Assignment-2/apps/api
         env:
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
         run: |
           if [ -n "$DATABASE_URL" ]; then
-            npx prisma migrate deploy || npx prisma db push --accept-data-loss
+            npx --yes prisma@5.22.0 migrate deploy || npx --yes prisma@5.22.0 db push --accept-data-loss
             echo "✔ Đã đồng bộ cơ sở dữ liệu Production thành công"
           else
             echo "ℹ Chưa thiết lập secret PROD_DATABASE_URL. Bỏ qua bước migration từ CI (Render Dockerfile sẽ tự chạy migrate deploy khi khởi động)."
@@ -177,18 +182,19 @@ jobs:
       - name: Run Smoke Test on Production API /health
         run: |
           API_URL="${{ secrets.PRODUCTION_API_URL }}"
+          API_URL="${API_URL%/}"
           if [ -n "$API_URL" ]; then
             echo "🔍 Đang gọi kiểm tra sức khỏe hệ thống: $API_URL/health"
-            for i in {1..10}; do
+            for i in {1..15}; do
               RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" "$API_URL/health" || true)
               if [ "$RESPONSE" = "200" ]; then
                 echo "✔ Smoke Test thành công! Endpoint /health trả về mã HTTP 200 OK"
                 exit 0
               fi
-              echo "Đang chờ server production khởi động (lần thử $i/10, mã: $RESPONSE)..."
+              echo "Đang chờ server production khởi động (lần thử $i/15, mã: $RESPONSE)..."
               sleep 10
             done
-            echo "❌ Smoke Test thất bại sau 10 lần thử!"
+            echo "❌ Smoke Test thất bại sau 15 lần thử!"
             exit 1
           else
             echo "ℹ Chưa thiết lập secret PRODUCTION_API_URL. Bỏ qua Smoke Test live."
