@@ -3,7 +3,7 @@
 * **Dự án**: Hệ thống Đặt đồ uống trực tuyến BrewLite
 * **Môn học**: Công nghệ Phần mềm – Đại học Sài Gòn
 * **Phiên bản**: 2.0 (Assignment 2)
-* **Người thực hiện**: San + Minh & Nhóm BrewLite
+* **Người thực hiện**:  Nhóm BrewLite
 
 ---
 
