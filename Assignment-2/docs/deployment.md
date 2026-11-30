@@ -17,8 +17,6 @@ Hệ thống được triển khai trên nền tảng Cloud đạt chuẩn HTTPS
 | **Health Check Endpoint** | Render Cloud Service | `https://brewlite-api-c29j.onrender.com/health` | HTTPS (Port 443) |
 | **Managed Database** | PostgreSQL 16 (Render/Neon) | Kết nối nội bộ qua chuỗi `DATABASE_URL` | PostgreSQL (Port 5432 - Private Network) |
 
->  **Chính sách Bảo mật Cơ sở Dữ liệu**: CSDL PostgreSQL Production **tuyệt đối không mở cổng công khai ra ngoài Internet**. Chỉ có Docker Container của Backend API mới được cấp quyền truy cập thông qua Private Network Connection String. Mọi mật khẩu và chuỗi kết nối nhạy cảm đều được lưu trong Cloud Environment Secrets, không commit vào kho Git.
-
 ---
 
 ## 2. Hướng dẫn Chạy Hệ thống, Kiểm thử & Build ở Máy Cá nhân (Local Development)
