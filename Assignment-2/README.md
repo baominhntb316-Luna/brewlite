@@ -257,9 +257,9 @@ Hệ thống được triển khai trên nền tảng Cloud hỗ trợ giao th�
 
 | Thành phần | Nền tảng Triển khai | URL Truy cập (Production) | Giao thức / Cổng |
 | :--- | :--- | :--- | :--- |
-| **Frontend Web / PWA** | Vercel / Cloudflare Edge | `https://brewlite-web.vercel.app` *(hoặc `https://brewlite.onrender.com`)* | HTTPS (`Port 443`) |
-| **Backend REST API** | Render Cloud Container | `https://api-brewlite.onrender.com` | HTTPS (`Port 443`) |
-| **Health Check Endpoint** | Render Cloud Service | `https://api-brewlite.onrender.com/health` | HTTPS (`Port 443`) |
+| **Frontend Web / PWA** | Vercel / Cloudflare Edge | `https://brewlite-web-zqo8.vercel.app` | HTTPS (`Port 443`) |
+| **Backend REST API** | Render Cloud Container | `https://brewlite-api-c29j.onrender.com` | HTTPS (`Port 443`) |
+| **Health Check Endpoint** | Render Cloud Service | `https://brewlite-api-c29j.onrender.com/health` | HTTPS (`Port 443`) |
 | **Managed Database** | PostgreSQL 16 (Render / Neon) | Kết nối nội bộ qua biến `DATABASE_URL` | PostgreSQL (`Port 5432` - Private Network) |
 
 * **Bảo mật Database & Secrets**: Cơ sở dữ liệu PostgreSQL trên Production **không mở cổng public trực tiếp ra Internet**, chỉ cho phép dịch vụ Backend API truy cập qua mạng nội bộ (Private Network). Toàn bộ khóa bí mật (`DATABASE_URL`, `JWT_SECRET`, `RENDER_DEPLOY_HOOK_URL`) được lưu trữ trong **GitHub Actions Secrets** và **Cloud Environment Variables**, tuyệt đối không xuất hiện trong mã nguồn hoặc log CI/CD.
@@ -275,17 +275,17 @@ Khi có sự kiện gộp Pull Request vào nhánh `main` hoặc đẩy thẻ ph
 3. **Docker Image & Tagging**: Đóng gói Multi-stage Docker Image cho Backend và Frontend, gắn tag theo **Commit SHA** (`sha-<commit>`) và **Semantic Version** (`v1.0.0`, `v2.0.0`, `latest`).
 4. **Push Container Registry**: Đẩy Docker Images lên **GitHub Container Registry (`ghcr.io`)**.
 5. **Deploy & Safe Migration**: Thực thi migration an toàn bằng `npx prisma migrate deploy` (không làm mất dữ liệu hiện có) và kích hoạt Deploy Hook lên hạ tầng Production.
-6. **Post-Deploy Smoke Test (`GET /health`)**: Tự động gọi `curl --fail https://api-brewlite.onrender.com/health` kiểm tra mã phản hồi `HTTP 200 OK`, trạng thái `"status": "ok"` và kết nối `"database": { "status": "connected" }`.
+6. **Post-Deploy Smoke Test (`GET /health`)**: Tự động gọi `curl --fail https://brewlite-api-c29j.onrender.com/health` kiểm tra mã phản hồi `HTTP 200 OK`, trạng thái `"status": "ok"` và kết nối `"database": { "status": "connected" }`.
 7. **Auto Failure Detection & Rollback Alert**: Nếu bất kỳ bước nào hoặc Smoke Test thất bại, pipeline lập tức dừng lại và xuất hướng dẫn Rollback khẩn cấp.
 
 #### Cách 2: Triển khai Thủ công lên Nền tảng Cloud (Render & Vercel)
 1. **Triển khai Database & Backend API (Render.com)**:
    * Khởi tạo dịch vụ **PostgreSQL** trên Render $\rightarrow$ Sao chép chuỗi kết nối nội bộ (`Internal Database URL`).
    * Khởi tạo **Web Service** liên kết với repository GitHub, chọn thư mục gốc `Assignment-2/apps/api` (Runtime: `Docker`).
-   * Thiết lập các biến môi trường: `NODE_ENV=production`, `PORT=3001`, `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`.
+   * Thiết lập các biến môi trường: `NODE_ENV=production`, `PORT=3001`, `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL` (hoặc `CORS_ORIGIN`).
 2. **Triển khai Frontend Next.js (Vercel.com)**:
    * Import repository vào Vercel, cấu hình **Root Directory** là `Assignment-2/apps/web`.
-   * Thiết lập biến môi trường `NEXT_PUBLIC_API_URL=https://api-brewlite.onrender.com` và nhấn **Deploy**.
+   * Thiết lập biến môi trường `NEXT_PUBLIC_API_URL=https://brewlite-api-c29j.onrender.com` và `NEXT_PUBLIC_USE_MOCK=false`, rồi nhấn **Deploy**.
 
 ---
 

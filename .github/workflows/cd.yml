@@ -49,8 +49,7 @@ jobs:
           npm ci --legacy-peer-deps
           npx prisma generate
           npx prisma db push --accept-data-loss
-          npx jest --config jest.config.ts src/task10.spec.ts --runInBand
-          npx jest --config jest.config.ts checkout-e2e.spec.ts --runInBand
+          npx jest --config jest.config.ts --runInBand
           npm run build
 
       - name: Build Frontend
@@ -135,13 +134,16 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Safe Database Migration
-        if: env.PROD_DATABASE_URL != ''
         working-directory: Assignment-2/apps/api
         env:
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
         run: |
-          npx prisma migrate deploy || npx prisma db push --accept-data-loss
-          echo "✔ Đã đồng bộ cơ sở dữ liệu Production thành công"
+          if [ -n "$DATABASE_URL" ]; then
+            npx prisma migrate deploy || npx prisma db push --accept-data-loss
+            echo "✔ Đã đồng bộ cơ sở dữ liệu Production thành công"
+          else
+            echo "ℹ Chưa thiết lập secret PROD_DATABASE_URL. Bỏ qua bước migration từ CI (Render Dockerfile sẽ tự chạy migrate deploy khi khởi động)."
+          fi
 
       - name: Trigger Production Deployment via Webhook / Deploy Hook
         run: |
