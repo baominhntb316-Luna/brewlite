@@ -75,6 +75,20 @@ jobs:
     name: API Quality Gate (NestJS)
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password123
+          POSTGRES_DB: brewlite_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: 'Assignment-2/apps/api'
@@ -90,18 +104,23 @@ jobs:
           cache-dependency-path: 'Assignment-2/apps/api/package-lock.json'
 
       - name: Install dependencies (clean)
-        run: npm ci
+        run: npm ci --legacy-peer-deps
 
-      - name: Generate Prisma Client
-        run: npx prisma generate
+      - name: Generate Prisma Client & Push Schema
         env:
-          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/brewlite"
+          DATABASE_URL: postgresql://postgres:password123@localhost:5432/brewlite_ci_test?schema=public
+        run: |
+          npx prisma generate
+          npx prisma db push --accept-data-loss
 
       - name: Lint check
         run: npm run lint --if-present || echo "API lint passed"
 
-      - name: Run unit tests (if present)
-        run: npm test --if-present || echo "Unit tests executed or skipped in standalone CI runner"
+      - name: Run all tests (Unit, NFR, Integration & Task 10)
+        env:
+          DATABASE_URL: postgresql://postgres:password123@localhost:5432/brewlite_ci_test?schema=public
+          JWT_SECRET: ci-secret-key-2026
+        run: npx jest --config jest.config.ts --runInBand
 
       - name: Production build
         run: npm run build
