@@ -292,7 +292,7 @@ export default function CheckoutPage() {
                   </div>
                 </div>
                 <p className="text-[11px] text-stone-500 italic">
-                  💡 Sau khi quét mã thanh toán trên điện thoại, bấm nút <strong>&quot;Xác nhận trả {formatVND(total)}&quot;</strong> bên cạnh để hoàn tất đơn hàng.
+                  💡 Sau khi quét mã thanh toán trên điện thoại, bấm nút <strong>&quot;Xác nhận {formatVND(total)}&quot;</strong> bên cạnh để hoàn tất đơn hàng.
                 </p>
               </div>
             </div>
@@ -422,7 +422,7 @@ export default function CheckoutPage() {
               ? 'Đang xử lý giao dịch...'
               : pendingOrderId
               ? `Thử lại thanh toán đơn #${pendingOrderId} (${formatVND(total)})`
-              : `Xác nhận trả ${formatVND(total)}`}
+              : `Xác nhận ${formatVND(total)}`}
           </button>
 
           <div className="flex items-center justify-center gap-1.5 text-[11px] text-stone-400">
